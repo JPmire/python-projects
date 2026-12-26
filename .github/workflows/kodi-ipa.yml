@@ -1,0 +1,27 @@
+name: Kodi IPA
+on:
+  workflow_dispatch:
+  push:
+    paths: [.github/workflows/kodi-ipa.yml]
+permissions:
+  contents: write
+jobs:
+  ipa:
+    runs-on: ubuntu-latest
+    env:
+      VER: "21.3"
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Download from Kodi
+        run: curl -fL --retry 3 --proto-redir '=https' -o kodi.deb "https://mirrors.kodi.tv/releases/darwin/ios-arm64/org.xbmc.kodi-ios_${VER}_iphoneos-arm64.deb?https=1"
+      - name: Convert to IPA
+        run: |
+          dpkg-deb -x kodi.deb out
+          app=$(find out -type d -name Kodi.app -prune | head -n1)
+          test -f "$app/Info.plist"
+          mkdir Payload
+          mv "$app" Payload/
+          zip -qry "Kodi-$VER.ipa" Payload
+          unzip -tq "Kodi-$VER.ipa"
+      - name: Save as private draft release
+        run: gh release create "kodi-$VER-$GITHUB_RUN_NUMBER" "Kodi-$VER.ipa" --draft --title "Kodi $VER IPA" --notes "Converted from the official Kodi .deb" -R "$GITHUB_REPOSITORY"
